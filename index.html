@@ -1082,6 +1082,27 @@
 
   App.init();
 
+  // ---- Keep the screen awake (Screen Wake Lock API) ----
+  // The lock is released by the browser whenever the page is hidden, so it is
+  // re-requested when the page becomes visible again and on any tap (some
+  // browsers only grant it after a user gesture).
+  (function(){
+    if(!('wakeLock' in navigator)) return;
+    var lock = null, pending = false;
+    function acquire(){
+      if(lock || pending || document.visibilityState !== 'visible') return;
+      pending = true;
+      navigator.wakeLock.request('screen').then(function(l){
+        lock = l;
+        l.addEventListener('release', function(){ lock = null; });
+      }).catch(function(){}).then(function(){ pending = false; });
+    }
+    document.addEventListener('visibilitychange', acquire);
+    window.addEventListener('focus', acquire);
+    document.addEventListener('pointerdown', acquire, true);
+    acquire();
+  })();
+
   // ---- PWA service worker ----
   if('serviceWorker' in navigator){
     window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); });
